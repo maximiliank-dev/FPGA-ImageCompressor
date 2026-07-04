@@ -1,0 +1,6 @@
+[submodule "fpga/lib/--recursive"]
+	path = fpga/lib/--recursive
+	url = https://github.com/OSVVM/OsvvmLibraries.git
+[submodule "fpga/lib/OsvvmLibraries"]
+	path = fpga/lib/OsvvmLibraries
+	url = https://github.com/OSVVM/OsvvmLibraries.git
