@@ -1,0 +1,5 @@
+# VHDL-LS server binary
+/tools/vhdl_ls/
+#bazel builds
+/bazel-*/
+/bazel-*

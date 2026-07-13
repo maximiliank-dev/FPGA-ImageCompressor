@@ -1,0 +1,18 @@
+# VHDL-LS (rust_hdl) project configuration.
+# Maps project sources into a single 'work' library so cross-file
+# analysis (diagnostics, goto, references, rename) works.
+# Docs: https://github.com/VHDL-LS/rust_hdl
+
+[libraries]
+work.files = [
+    "fpga/src/**/*.vhd",
+    "fpga/test/**/*.vhd",
+]
+
+osvvm.files = [ "fpga/lib/OsvvmLibraries/osvvm/*.vhd", 
+                "fpga/lib/FileLinePathPkg_stub.vhd" ]
+osvvm_common.files = [ "fpga/lib/OsvvmLibraries/Common/src/*.vhd" ]
+osvvm_axi4.files = [
+    "fpga/lib/OsvvmLibraries/AXI4/common/src/*.vhd",
+    "fpga/lib/OsvvmLibraries/AXI4/AxiStream/src/*.vhd",
+]
