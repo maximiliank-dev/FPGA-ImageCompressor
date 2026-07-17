@@ -24,22 +24,33 @@ entity box_filter is
         TDATA   : in  std_logic_vector(8*DATA_BYTES-1 downto 0);
         TLAST   : in  std_logic;
         TID     : in  std_logic_vector(8*DATA_BYTES-1 downto 0);
-        TUSER   : in  std_logic_vector(8*USER_BYTES-1 downto 0)
+        TUSER   : in  std_logic_vector(8*USER_BYTES-1 downto 0);
+        
+        -- AXI Stream out
+        TVALID_master  : out  std_logic;
+        TREADY_master  : in   std_logic;
+        TDATA_master   : out  std_logic_vector(8*DATA_BYTES-1 downto 0);
+        TLAST_master   : out  std_logic;
+        TID_master     : out  std_logic_vector(8*DATA_BYTES-1 downto 0);
+        TUSER_master   : out  std_logic_vector(8*USER_BYTES-1 downto 0)
     );
 end entity box_filter;
 
 architecture rtl of box_filter is
 
     constant stencil_size : Natural := 3;
+    constant c_cnt_length : Natural := 8;
 
     subtype st_element is std_logic_vector(8*DATA_BYTES-1 downto 0);
     type t_ram_window is array (Natural range <>, Natural range <>) of st_element;
 
-    subtype st_stencil_index is unsigned(7 downto 0);
+    subtype st_stencil_index is unsigned(c_cnt_length-1 downto 0);
 
     signal s_ram : t_ram_window(0 to g_sliding_window_width-1, 0 to g_sliding_window_height-1);
 
     signal s_window_ready : std_logic;
+    signal s_axi_sof : std_logic;
+    signal s_axi_eol : std_logic;
     
     
     signal s_compute_result : st_element;
@@ -107,16 +118,61 @@ begin
     end block;
 
     b_compute : block
+        signal s_row_cnt : st_stencil_index;
+        signal s_col_cnt : st_stencil_index;
+
+        signal s_result_valid : STD_LOGIC;
+        signal eol : STD_LOGIC;
     begin
         p_compute_filter : process(ACLK, ARESETn) is
         begin 
             if ARESETn = '0' then
                 s_compute_result <= (others => '0');
-            elsif rising_edge(ACLK) then
+                s_result_valid <= '0';
+                eol <= '0';
 
+                s_row_cnt <= TO_UNSIGNED(0, s_row_cnt'length);
+                s_col_cnt <= TO_UNSIGNED(0, s_col_cnt'length);
+            elsif rising_edge(ACLK) then
+                if s_window_ready = '1' then
+                    s_col_cnt <= s_col_cnt + 1;
+
+                    s_compute_result <= stecil1(s_row_cnt, s_col_cnt, s_ram);
+                    s_result_valid <= '1';
+
+                    if (s_col_cnt+1) = NATURAL(g_sliding_window_width) then
+                        s_col_cnt <= to_unsigned(1, s_col_cnt'length);
+                        s_row_cnt <= s_row_cnt + 1;
+                        eol <= '1';
+                    else
+                        eol <= '0';
+                    end if;
+
+                    if (s_row_cnt+1) = NATURAL(g_sliding_window_height) then
+                        s_row_cnt <= to_unsigned(0, s_row_cnt'length);
+
+                    end if;
+                else
+                    s_result_valid <= '0';
+                end if;
             end if;
         end process;
-    end block;
+
+        p_axi_stream_out : process(ACLK, ARESETn) is
+        begin 
+            if ARESETn = '0' then
+
+            elsif rising_edge(ACLK) then
+                TVALID_master <= s_result_valid;
+                TDATA_master <= s_compute_result;
+                TID_master <= STD_LOGIC_VECTOR(to_unsigned(1, TID_master'LENGTH));
+                TLAST_master <= eol;
+            end if;
+        end process;
     
+    end block;
+
+
+
 
 end architecture;

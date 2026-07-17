@@ -129,6 +129,10 @@ begin
 
 
   dut : entity work.box_filter
+  generic map(
+     DATA_BYTES => 4,
+     USER_BYTES => 1
+  )
   port map(
     i_image_width   => s_image_width,
     i_image_height  => s_image_height,
@@ -141,7 +145,15 @@ begin
     TDATA   => TxTData,
     TLAST   => TxTLast,
     TID     => TxTID,
-    TUSER   => TxTUser
+    TUSER   => TxTUser,
+
+    -- AXI Stream out
+    TVALID_master  => RxTValid,
+    TREADY_master  => RxTReady,
+    TDATA_master   => RxTData,
+    TLAST_master   => RxTLast,
+    TID_master     => RxTID,
+    TUSER_master   => RxTUser
   );
 
 end architecture;
