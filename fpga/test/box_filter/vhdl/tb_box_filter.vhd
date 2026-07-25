@@ -31,9 +31,9 @@ architecture sim of tb_box_filter is
   
   constant AXI_DATA_WIDTH   : integer := 32 ;
   constant AXI_BYTE_WIDTH   : integer := AXI_DATA_WIDTH/8 ; 
-  constant TID_MAX_WIDTH    : integer := 8 ;
+  constant TID_MAX_WIDTH    : integer := 32 ;
   constant TDEST_MAX_WIDTH  : integer := 4 ;
-  constant TUSER_MAX_WIDTH  : integer := 4 ;
+  constant TUSER_MAX_WIDTH  : integer := 8 ;
 
   constant INIT_ID     : std_logic_vector(TID_MAX_WIDTH-1 downto 0)   := (others => '0') ; 
   constant INIT_DEST   : std_logic_vector(TDEST_MAX_WIDTH-1 downto 0) := (others => '0') ; 
@@ -123,15 +123,18 @@ begin
     generic map (nested_runner_cfg => runner_cfg)
     port map (
       rst_n        => nReset,
-      StreamTxRec  => StreamTxRec
-
+      StreamTxRec  => StreamTxRec,
+      image_width => s_image_width,
+      image_height => s_image_height
     );
 
 
   dut : entity work.box_filter
   generic map(
      DATA_BYTES => 4,
-     USER_BYTES => 1
+     USER_BYTES => 1,
+     g_sliding_window_height => 2,
+     g_sliding_window_width => 10
   )
   port map(
     i_image_width   => s_image_width,

@@ -64,7 +64,7 @@ architecture rtl of box_filter is
 
 begin
 
-    assert g_sliding_window_height > 2 report "Error: sliding window must be larger than 2";
+    assert g_sliding_window_height >= 2 report "Error: sliding window must be eq-larger than 2";
 
 
     TREADY <= '1';
@@ -83,19 +83,19 @@ begin
             elsif rising_edge(ACLK) then
                 if TVALID = '1' THEN
                     s_ram(to_integer(s_img_cnt_width), to_integer(s_img_cnt_height)) <= TDATA;
+                    s_img_cnt_width <= s_img_cnt_width + to_unsigned(1, s_img_cnt_width'length);
 
                     -- if all image row pixels were received
                     if (s_img_cnt_width+1) = unsigned(i_image_width) then
-                        s_img_cnt_width <= to_unsigned(1, s_img_cnt_width'length);
+                        s_img_cnt_width <= to_unsigned(0, s_img_cnt_width'length);
                         s_img_cnt_height <= s_img_cnt_height + 1;
                     end if;
 
                     -- if all image line pixels were received
-                    if (s_img_cnt_height+1) = unsigned(s_img_cnt_height) then
+                    if (s_img_cnt_height+1) = unsigned(i_image_height) then
                         s_img_cnt_height <= to_unsigned(0, s_img_cnt_height'length);
 
                     end if;
-
                 end if;
             end if;
         END PROCESS;
@@ -107,8 +107,6 @@ begin
             elsif rising_edge(ACLK) then
                 if (s_img_cnt_height+1) = 2 then
                     s_window_ready <= '1';
-                elsif (s_img_cnt_height+1) = unsigned(s_img_cnt_height) then
-                    s_window_ready <= '0';
                 end if;
             end if;
         end process;
@@ -140,15 +138,15 @@ begin
                     s_compute_result <= stecil1(s_row_cnt, s_col_cnt, s_ram);
                     s_result_valid <= '1';
 
-                    if (s_col_cnt+1) = NATURAL(g_sliding_window_width) then
-                        s_col_cnt <= to_unsigned(1, s_col_cnt'length);
+                    if (s_col_cnt+1) = NATURAL(g_sliding_window_height) then
+                        s_col_cnt <= to_unsigned(0, s_col_cnt'length);
                         s_row_cnt <= s_row_cnt + 1;
                         eol <= '1';
                     else
                         eol <= '0';
                     end if;
 
-                    if (s_row_cnt+1) = NATURAL(g_sliding_window_height) then
+                    if (s_row_cnt+1) = NATURAL(g_sliding_window_width) then
                         s_row_cnt <= to_unsigned(0, s_row_cnt'length);
 
                     end if;

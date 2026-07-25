@@ -18,6 +18,10 @@ context vunit_lib.vunit_context;
 --   OSVVM handles all in-testbench logging, assertions, scoreboards, coverage.
 --   A concurrent monitor process feeds every DUT o_data byte into SB_RX,
 --   decoupling the check from the Send() call timing.
+--
+-- Golden reference: the expected stencil values pushed into SB_RX are the
+-- box-filter cosim model in ../c++ (BoxFilterModel::stencil(i, j)). Generate
+-- them with ../c++/main.cpp and load into the scoreboard.
 architecture sim of TestCtrl_e is
 
   constant DATA_WIDTH : NATURAL := 8;
@@ -73,7 +77,6 @@ begin
     -- Expecting two check errors at 128 and 256
     EndOfTestReports(ExternalErrors => (0, 0, 0), TimeOut => (now >= 35 ms)) ; 
  
-    std.env.stop ;
     wait ; 
   end process ControlProc ; 
 
@@ -107,14 +110,20 @@ begin
       -- ----------------------------------------------------------------
       if run("send_single_byte") then
         osvvm.AlertLogPkg.log("TC: send_single_byte", INFO);
+
+        image_width <= 16d"10";
+        image_height <= 16d"10";
+        WAIT FOR 1 NS;
+
+        AffirmIf(image_width = 16d"10", "image_width = " & to_string(image_width)) ;
+        AffirmIf(image_width = 16d"10", "image_width = " & to_string(image_width)) ;
         
-        OffSet := 0 * DATA_BYTES ;
-        for j in 0 to DATA_BYTES-1 loop 
-          -- Data := to_slv((OffSet + j) mod 256, 8) & Data(Data'left downto 8) ;
-          Data := std_logic_vector( to_unsigned((OffSet + j) mod 256, 8) ) & Data(Data'left downto 8) ;
-        end loop ; 
-        
-        Send(StreamTxRec, Data) ;
+        for i in 1 to 20 loop
+          Send(StreamTxRec, std_logic_vector(to_unsigned(i, StreamTxRec.DataToModel'length))) ;
+
+        end loop;
+
+        WAIT FOR 1 US;
         
         GetTransactionCount(StreamTxRec, TransactionCount) ;
 

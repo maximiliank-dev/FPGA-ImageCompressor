@@ -21,6 +21,9 @@ Common flags:
 from pathlib import Path
 from vunit import VUnit
 import os
+import shutil
+import subprocess
+import sys
 
 os.environ["VUNIT_SIMULATOR"] = "ghdl"
 
@@ -155,9 +158,64 @@ tb = lib.test_bench("tb_box_filter")
 tb.scan_tests_from_file(str(ROOT / "vhdl" / "TestCtrl.vhd"))
 
 # ------------------------------------------------------------------
+# C++ VPI co-simulation plugin
+#
+# fpga/test/box_filter/c++/box_filter_model.cpp compiles (with BOX_FILTER_VPI)
+# into a GHDL VPI plugin that attaches to tb_box_filter, reconstructs the
+# streamed input image, runs the BoxFilterModel reference, and self-checks the
+# DUT output. GHDL loads it via `--vpi=<plugin>`.
+#
+# We build it here with GHDL's own VPI wrappers so the vpi_user.h include path
+# and link flags match the installed GHDL. Requires `ghdl` and a C++ compiler
+# (g++) on PATH. Set BOX_FILTER_NO_VPI=1 to skip (runs the tests without the
+# co-sim check).
+# ------------------------------------------------------------------
+def build_vpi_plugin():
+    cxx_dir = ROOT / "c++"
+    src = cxx_dir / "box_filter_model.cpp"
+    obj = cxx_dir / "box_filter_model.o"
+    plugin = cxx_dir / "box_filter_model.vpi"
+
+    ghdl = shutil.which("ghdl")
+    cxx = shutil.which("g++") or shutil.which("c++")
+    if ghdl is None or cxx is None:
+        print(
+            "[run.py] ghdl or g++ not found on PATH; skipping VPI plugin build "
+            "(tests will run without the C++ co-sim check).",
+            file=sys.stderr,
+        )
+        return None
+
+    compile_cmd = [
+        ghdl, "--vpi-compile", cxx, "-std=c++17", "-O2",
+        "-c", str(src), "-o", str(obj),
+    ]
+    link_cmd = [
+        ghdl, "--vpi-link", cxx, str(obj), "-o", str(plugin),
+    ]
+    try:
+        print("[run.py] compiling VPI plugin:", " ".join(compile_cmd))
+        subprocess.run(compile_cmd, check=True)
+        print("[run.py] linking VPI plugin:", " ".join(link_cmd))
+        subprocess.run(link_cmd, check=True)
+    except subprocess.CalledProcessError as exc:
+        print(f"[run.py] VPI plugin build failed: {exc}", file=sys.stderr)
+        raise SystemExit(1)
+
+    return plugin
+
+
+sim_flags = ["--ieee-asserts=disable-at-0"]
+
+if os.environ.get("BOX_FILTER_NO_VPI") != "1":
+    _plugin = build_vpi_plugin()
+    if _plugin is not None:
+        sim_flags.append(f"--vpi={_plugin}")
+
+# ------------------------------------------------------------------
 # GHDL flags (applied to every simulation in this run)
 # ------------------------------------------------------------------
 vu.set_sim_option("ghdl.elab_flags", ["-frelaxed-rules"])
-vu.set_sim_option("ghdl.sim_flags",  ["--ieee-asserts=disable-at-0"])
+vu.set_sim_option("ghdl.sim_flags",  sim_flags)
 
 vu.main()
