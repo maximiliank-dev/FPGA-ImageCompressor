@@ -170,6 +170,29 @@ tb.scan_tests_from_file(str(ROOT / "vhdl" / "TestCtrl.vhd"))
 # (g++) on PATH. Set BOX_FILTER_NO_VPI=1 to skip (runs the tests without the
 # co-sim check).
 # ------------------------------------------------------------------
+def add_ghdl_vpi_runtime_to_path(ghdl):
+    """
+    On Windows the plugin is linked against libghdlvpi.dll, which MSYS2 installs
+    into <prefix>/lib -- a directory that is not on PATH (only <prefix>/bin is).
+    LoadLibrary() does not search linker -L paths, so loading the plugin fails
+    with ERROR_MOD_NOT_FOUND and GHDL reports the generic
+    "cannot load VPI module". Prepend the -L dir from `ghdl --vpi-ldflags`.
+    """
+    if os.name != "nt":
+        return
+    try:
+        ldflags = subprocess.run(
+            [ghdl, "--vpi-ldflags"], check=True, capture_output=True, text=True
+        ).stdout.split()
+        print(ldflags)
+    except (subprocess.CalledProcessError, OSError):
+        return
+    for flag in ldflags:
+        if flag.startswith("-L") and (Path(flag[2:]) / "libghdlvpi.dll").is_file():
+            os.environ["PATH"] = flag[2:] + os.pathsep + os.environ["PATH"]
+            return
+
+
 def build_vpi_plugin():
     cxx_dir = ROOT / "c++"
     src = cxx_dir / "box_filter_model.cpp"
@@ -186,6 +209,8 @@ def build_vpi_plugin():
         )
         return None
 
+    add_ghdl_vpi_runtime_to_path(ghdl)
+
     compile_cmd = [
         ghdl, "--vpi-compile", cxx, "-std=c++17", "-O2",
         "-c", str(src), "-o", str(obj),
@@ -195,7 +220,8 @@ def build_vpi_plugin():
     ]
     try:
         print("[run.py] compiling VPI plugin:", " ".join(compile_cmd))
-        subprocess.run(compile_cmd, check=True)
+        result : subprocess.CompletedProcess = subprocess.run(compile_cmd, check=True, capture_output=True)
+        print(result)
         print("[run.py] linking VPI plugin:", " ".join(link_cmd))
         subprocess.run(link_cmd, check=True)
     except subprocess.CalledProcessError as exc:
